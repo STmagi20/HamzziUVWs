@@ -318,8 +318,10 @@ class UVED_OT_transform_islands(EditOp, Operator):
     # Own copy of the panel angle, used by the ANGLE mode only (see UVED_OT_pack_to_tile)
     angle: FloatProperty(name="Angle", default=math.radians(15.0), subtype='ANGLE',
                          description="Counter-clockwise rotation")
+    # Not remembered between runs: every button press starts with Together on, even
+    # after it was turned off in the Adjust Last Operation panel
     together: BoolProperty(
-        name="Together", default=True,
+        name="Together", default=True, options={'SKIP_SAVE'},
         description="Turn all islands as one group around the center of the whole "
                     "selection, so their positions relative to each other stay the same. "
                     "Off: every island turns around its own center")
