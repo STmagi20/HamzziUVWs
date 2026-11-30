@@ -167,6 +167,8 @@ Blender 4.2 以上が必要です。テストは 5.2 で行い、それより古
   - オフにしておくと大きさには触れないので、Margin のせいで場所が足りないときは警告だけを出して何も変更しません。
   - オンのままでも、Margin が大きすぎて隙間だけでタイルが埋まる場合（例：Margin 0.25 でアイランド 10 個）は警告が出ます。Margin を小さくしてください。通常は 0.005～0.02 で十分です。
 - Pack into Tile を押した直後は、Blender の左下（または Edit → Adjust Last Operation）の調整パネルで、Margin、Scale to Fit、U, V を結果を見ながら調整できます。パネルの設定値は変わらず、押すたびにパネルの値から再開します。
+
+同じアイランドの中で、エッジ一本だけ UV がわずかに離れている場合もくっつけられます。アイランドは動かさず、両側の UV 頂点を合わせます。調整パネルの **Max Gap**（初期値 0.05、UV 単位）より広く離れている箇所は、周りの UV が歪むのでスキップします。
 - すべてのアイランドに同じ倍率をかけるので、アイランド間のテクセル密度の比は変わりません。
 - アイランドは回転しません。傾いたアイランドは、先に Auto H / Auto V で立てておくと隙間が減ります。
 - 背の高いアイランドから置き、高さが同じなら現在位置の左側から置きます。
@@ -176,7 +178,7 @@ Blender 4.2 以上が必要です。テストは 5.2 で行い、それより古
 
 <img src="images/panel_rotate.png" alt="Transform" width="260">
 
-回転、反転、拡大縮小は、アイランドごとに自分の中心（アイランドを囲む四角形の真ん中）を基準にします。
+回転と反転は、選択したアイランド全体を一つのまとまりとして扱い、選択範囲全体を囲む四角形の真ん中を基準にします。アイランド同士の位置関係は変わりません。ボタンを押した直後に、Blender の左下の調整パネルで **Together** をオフにすると、アイランドごとに自分の中心（そのアイランドを囲む四角形の真ん中）を基準に回ります。アイランドが一つだけなら結果は同じです。拡大縮小は常にアイランドごとの中心が基準です。
 
 | ボタン | 動作 |
 |---|---|
@@ -486,7 +488,7 @@ Relax / Unstretch を押した直後は、Blender の左下（または Edit →
 | No active face - select a face first | Active を使うには、面を 1 つクリックしてアクティブな面にしてください。 |
 | Select at least two UV vertices | 頂点を整列するには 2 つ以上を選択する必要があります。 |
 | Select at least three UV vertices | 頂点を分配するには 3 つ以上を選択する必要があります。 |
-| Select UV edges that have a matching edge on another island | 選択したエッジの相手が別のアイランドにありません。seam ではないか、すでにくっついているエッジです。 |
+| Nothing to stitch. Selected edges: … | くっつけるエッジがなかったという通知で、選択したエッジが外れた理由を数と一緒に示します。隣の面がない開いた境界（open border）、隣の面が隠れているか表示されていない（hidden or not shown）、すでにくっついている（already joined）、同じアイランド内の隙間が Max Gap より広い（wider than Max Gap）のいずれかです。 |
 | Select a chain of connected UV edges to straighten | Straighten には、つながった UV エッジの一本の線が必要です。頂点が両端が 2 つの一本の線になるようにエッジを選択してください。 |
 | Skipped N selection(s) that are loops or branch; select a single open chain | 輪になっている、または枝分かれがある選択をスキップしたという通知です。切れた一本の線だけを選択してください。 |
 | Select UV edges that cut an island in two (the cut has to reach the border of the island) | Detach Selected には、アイランドを 2 つに分ける線が必要です。選択したエッジがアイランドの縁まで届くように選択してください。 |

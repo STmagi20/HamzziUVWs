@@ -311,29 +311,35 @@ class UVED_OT_scale_islands(EditOp, Operator):
 class UVED_OT_transform_islands(EditOp, Operator):
     bl_idname = "uved.transform_islands"
     bl_label = "Rotate / Flip Islands"
-    bl_description = "Rotate or flip each selected island around its own center"
+    bl_description = "Rotate or flip the selected islands"
 
     mode: EnumProperty(items=[(k, k, "") for k in
                               ('CW90', 'CCW90', 'ROT180', 'ANGLE', 'FLIP_H', 'FLIP_V')])
     # Own copy of the panel angle, used by the ANGLE mode only (see UVED_OT_pack_to_tile)
     angle: FloatProperty(name="Angle", default=math.radians(15.0), subtype='ANGLE',
-                         description="Counter-clockwise rotation of each island")
+                         description="Counter-clockwise rotation")
+    together: BoolProperty(
+        name="Together", default=True,
+        description="Turn all islands as one group around the center of the whole "
+                    "selection, so their positions relative to each other stay the same. "
+                    "Off: every island turns around its own center")
 
     panel_values = (("angle", "rot_angle"),)
 
     def draw(self, context):
         if self.mode == 'ANGLE':
             self.layout.prop(self, "angle")
+        self.layout.prop(self, "together")
 
     @classmethod
     def description(cls, context, properties):
         return {
-            'CCW90': "Rotate each island 90 degrees counter-clockwise",
-            'CW90': "Rotate each island 90 degrees clockwise",
-            'ROT180': "Rotate each island 180 degrees",
-            'ANGLE': "Rotate each island by the angle on the left",
-            'FLIP_H': "Flip each island left to right",
-            'FLIP_V': "Flip each island top to bottom",
+            'CCW90': "Rotate the selected islands 90 degrees counter-clockwise",
+            'CW90': "Rotate the selected islands 90 degrees clockwise",
+            'ROT180': "Rotate the selected islands 180 degrees",
+            'ANGLE': "Rotate the selected islands by the angle on the left",
+            'FLIP_H': "Flip the selected islands left to right",
+            'FLIP_V': "Flip the selected islands top to bottom",
         }.get(properties.mode, cls.bl_description)
 
     def execute(self, context):
@@ -343,8 +349,11 @@ class UVED_OT_transform_islands(EditOp, Operator):
         flip = {'FLIP_H': (-1, 1), 'FLIP_V': (1, -1)}.get(self.mode)
         angle = {'CW90': -math.pi / 2, 'CCW90': math.pi / 2, 'ROT180': math.pi,
                  'ANGLE': self.angle}.get(self.mode)
+        if self.together:
+            x0, y0, x1, y1 = group_bounds(isl)
+            group = ((x0 + x1) / 2, (y0 + y1) / 2)
         for i in isl:
-            cx, cy = i.center()
+            cx, cy = group if self.together else i.center()
             if flip:
                 i.scale(*flip, cx, cy)
             else:

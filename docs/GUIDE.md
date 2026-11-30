@@ -167,6 +167,8 @@ Blender 4.2 이상이 필요합니다. 테스트는 5.2에서 했고, 그 아래
   - 꺼 두면 크기를 건드리지 않으므로, Margin 때문에 자리가 모자랄 때는 경고만 내고 아무것도 바꾸지 않습니다.
   - 켜 둔 상태에서도 Margin이 너무 커서 간격만으로 타일이 가득 차면(예: Margin 0.25에 아일랜드 10개) 경고가 나옵니다. 이때는 Margin을 줄이세요. 보통 0.005~0.02면 충분합니다.
 - Pack into Tile을 누른 직후에는 Blender 왼쪽 아래(또는 Edit → Adjust Last Operation)의 조정 패널에서 Margin, Scale to Fit, U, V를 바꿔 결과를 보면서 다듬을 수 있습니다. 패널의 설정값은 바뀌지 않고, 누를 때마다 패널 값으로 다시 시작합니다.
+
+같은 아일랜드 안에서 엣지 하나만 UV가 살짝 갈라진 경우도 붙일 수 있습니다. 이때는 아일랜드를 움직이지 않고 두 쪽의 UV 정점을 맞붙입니다. 조정 패널의 **Max Gap**(기본 0.05, UV 단위)보다 넓게 벌어진 곳은 주변 UV가 일그러지므로 건너뜁니다.
 - 모든 아일랜드에 같은 배율을 적용하므로 아일랜드끼리의 텍셀 밀도 비율은 변하지 않습니다.
 - 아일랜드를 회전하지 않습니다. 비스듬한 아일랜드는 먼저 Auto H / Auto V로 세워 두면 빈틈이 줄어듭니다.
 - 키가 큰 아일랜드부터 놓고, 높이가 같으면 지금 놓인 위치의 왼쪽부터 놓습니다.
@@ -176,7 +178,7 @@ Blender 4.2 이상이 필요합니다. 테스트는 5.2에서 했고, 그 아래
 
 <img src="images/panel_rotate.png" alt="Transform" width="260">
 
-회전, 뒤집기, 배율은 아일랜드마다 자기 중심(아일랜드를 감싸는 사각형의 가운데)을 기준으로 합니다.
+회전과 뒤집기는 선택한 아일랜드 전체를 한 덩어리로 보고, 선택 영역 전체를 감싸는 사각형의 가운데를 기준으로 합니다. 아일랜드끼리의 위치 관계가 그대로 유지됩니다. 버튼을 누른 직후 Blender 왼쪽 아래의 조정 패널에서 **Together**를 끄면 아일랜드마다 자기 중심(아일랜드를 감싸는 사각형의 가운데)을 기준으로 따로 돕니다. 아일랜드가 하나뿐이면 결과는 같습니다. 배율은 늘 아일랜드마다 자기 중심을 기준으로 합니다.
 
 | 버튼 | 동작 |
 |---|---|
@@ -486,7 +488,7 @@ Relax / Unstretch를 누른 직후에는 Blender 왼쪽 아래(또는 Edit → A
 | No active face - select a face first | Active를 쓰려면 면을 하나 클릭해 활성 면으로 만드세요. |
 | Select at least two UV vertices | 정점을 정렬하려면 두 개 이상 선택해야 합니다. |
 | Select at least three UV vertices | 정점을 분배하려면 세 개 이상 선택해야 합니다. |
-| Select UV edges that have a matching edge on another island | 선택한 엣지의 짝이 다른 아일랜드에 없습니다. seam이 아니거나 이미 붙어 있는 엣지입니다. |
+| Nothing to stitch. Selected edges: … | 붙일 엣지가 없다는 알림이고, 선택한 엣지가 왜 빠졌는지 개수와 함께 알려 줍니다. 이웃한 면이 없는 열린 경계(open border), 이웃한 면이 숨겨졌거나 보이지 않음(hidden or not shown), 이미 붙어 있음(already joined), 같은 아일랜드 안의 틈이 Max Gap보다 넓음(wider than Max Gap) 중 하나입니다. |
 | Select a chain of connected UV edges to straighten | Straighten은 이어진 UV 엣지 한 줄이 필요합니다. 정점이 끝이 둘인 한 줄로 이어지도록 엣지를 선택하세요. |
 | Skipped N selection(s) that are loops or branch; select a single open chain | 고리 모양이거나 갈래가 있는 선택은 건너뛰었다는 알림입니다. 끊어진 한 줄만 선택하세요. |
 | Select UV edges that cut an island in two (the cut has to reach the border of the island) | Detach Selected는 아일랜드를 둘로 가르는 선이 필요합니다. 선택한 엣지가 아일랜드의 가장자리까지 이어지게 선택하세요. |

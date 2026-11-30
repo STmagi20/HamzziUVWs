@@ -167,6 +167,8 @@ If the arranged islands ended up outside the square, first check that U, V is 0,
   - When off, sizes are never touched, so if there is not enough room because of the Margin, you only get a warning and nothing changes.
   - Even when on, if the Margin is so large that the gaps alone fill the tile (for example Margin 0.25 with 10 islands), a warning appears. Lower the Margin. 0.005–0.02 is usually enough.
 - Right after pressing Pack into Tile, you can fine-tune Margin, Scale to Fit and U, V while watching the result in the adjust panel at the bottom left of Blender (or Edit → Adjust Last Operation). The panel settings do not change, and each press starts again from the panel values.
+
+An edge whose two sides are in the same island but slightly apart in UV space can also be stitched. The island is not moved; the UV vertices on both sides are joined. Gaps wider than **Max Gap** in the adjust panel (default 0.05, in UV units) are skipped, because closing them would pull the neighbouring UVs out of shape.
 - All islands get the same scale, so the ratio of texel densities between islands does not change.
 - Islands are not rotated. Standing tilted islands upright first with Auto H / Auto V leaves fewer gaps.
 - Tall islands are placed first; for the same height, the one further left comes first.
@@ -176,7 +178,7 @@ If the arranged islands ended up outside the square, first check that U, V is 0,
 
 <img src="images/panel_rotate.png" alt="Transform" width="260">
 
-Rotating, flipping and scaling use each island's own center (the middle of the box surrounding the island).
+Rotating and flipping treat the selected islands as one group and use the middle of the box around the whole selection, so the islands keep their positions relative to each other. Right after pressing a button, you can turn off **Together** in the adjust panel at the bottom left of Blender to turn each island around its own center (the middle of the box around that island) instead. With a single island the result is the same. Scaling always uses each island's own center.
 
 | Button | Behavior |
 |---|---|
@@ -486,7 +488,7 @@ These are the messages that appear in the status bar at the bottom of the screen
 | No active face - select a face first | To use Active, click a face to make it the active face. |
 | Select at least two UV vertices | You need two or more vertices selected to align. |
 | Select at least three UV vertices | You need three or more vertices selected to distribute. |
-| Select UV edges that have a matching edge on another island | The selected edge has no match on another island. It is not a seam, or it is already joined. |
+| Nothing to stitch. Selected edges: … | There was nothing to stitch, and the message counts why the selected edges were left out: no neighbouring face (open border), the neighbouring face is hidden or not shown, already joined, or a gap inside one island wider than Max Gap. |
 | Select a chain of connected UV edges to straighten | Straighten needs one chain of connected UV edges. Select edges so the vertices form a single line with two ends. |
 | Skipped N selection(s) that are loops or branch; select a single open chain | A notice that selections that are loops or have branches were skipped. Select only a single open line. |
 | Select UV edges that cut an island in two (the cut has to reach the border of the island) | Detach Selected needs a line that splits the island in two. Select edges so that the line reaches the island's border. |

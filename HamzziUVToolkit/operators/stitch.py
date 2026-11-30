@@ -60,6 +60,26 @@ def _pair_points(la, lb, uv):
     return a, b
 
 
+def _fan(l, joined):
+    """Loops of the same vertex that stay in one piece with `l` through joined edges
+    (mesh edges whose two sides already coincide in UV space)."""
+    v = l.vert
+    seen, stack = {l}, [l]
+    while stack:
+        c = stack.pop()
+        for e in (c.edge, c.link_loop_prev.edge):
+            if e not in joined:
+                continue
+            for f in e.link_faces:
+                if f is c.face:
+                    continue
+                for x in f.loops:
+                    if x.vert == v and x not in seen:
+                        seen.add(x)
+                        stack.append(x)
+    return seen
+
+
 def _weld_all(pairs, face_island, uv, bias):
     """Make every stitched seam vertex coincide exactly.
 
@@ -68,7 +88,9 @@ def _weld_all(pairs, face_island, uv, bias):
     that stitch edges tie together are snapped to one point: `bias` of the way from
     the staying side to the moving side. Doing it for all pairs at once keeps a
     vertex shared by several seams consistent. UVs of the same island that sit at
-    the same spot move along, so no island is torn."""
+    the same spot, or that stay joined to the seam's UV through joined edges, move
+    along, so no island is torn."""
+    joined = {e for island in set(face_island.values()) for e in island.joined}
     sets = UnionFind()
     stay, move = set(), set()
     for la, lb in pairs:
@@ -95,28 +117,53 @@ def _weld_all(pairs, face_island, uv, bias):
             for c in l.vert.link_loops:
                 if face_island.get(c.face) is island and (c[uv].uv - l[uv].uv).length < 1e-4:
                     target_of[c] = target
+            for c in _fan(l, joined):
+                target_of[c] = target
     for l, target in target_of.items():
         l[uv].uv = target
 
 
-def _find_pairs(o, isl, face_island):
-    """(stay loop, move loop, stay island, move island) for each selected UV edge that
-    has a matching edge on another island. With both sides selected (UV sync on), the
-    island holding the active face is the one that stays."""
+def _find_pairs(o, isl, face_island, max_gap):
+    """Return (pairs, inner, skipped).
+
+    pairs: (stay loop, move loop, stay island, move island) for each selected UV edge
+    that has a matching edge on another island. With both sides selected (UV sync on),
+    the island holding the active face is the one that stays.
+    inner: (stay loop, move loop) for each selected UV edge whose two sides lie in the
+    same island but are apart by at most `max_gap` (a cut that does not separate the
+    island). Nothing moves for these; the weld closes them.
+    skipped: how many selected edges were left out, by reason."""
     active = o.bm.faces.active
     seen = set()
-    pairs = []
+    pairs, inner = [], []
+    skipped = {"open": 0, "hidden": 0, "joined": 0, "gap": 0}
     for ia in isl:
         for l in ia.loops:
             n = l.link_loop_next
             if not (o.selected(l) and o.selected(n)) or l.edge in seen:
                 continue
-            others = [f for f in l.edge.link_faces
-                      if f is not l.face and f in face_island
-                      and face_island[f] is not ia]
-            if not others:
-                continue
             seen.add(l.edge)
+            sides = [f for f in l.edge.link_faces if f is not l.face]
+            if not sides:
+                skipped["open"] += 1
+                continue
+            shown = [f for f in sides if f in face_island]
+            if not shown:
+                skipped["hidden"] += 1
+                continue
+            others = [f for f in shown if face_island[f] is not ia]
+            if not others:
+                fb = shown[0]
+                lb = next(x for x in fb.loops if x.edge == l.edge)
+                a, b = _pair_points(l, lb, o.uv)
+                gap = max((p - q).length for p, q in zip(a, b))
+                if gap < EPS:
+                    skipped["joined"] += 1
+                elif gap > max_gap:
+                    skipped["gap"] += 1
+                else:
+                    inner.append((l, lb))
+                continue
             fb = others[0]
             ib = face_island[fb]
             lb = next(x for x in fb.loops if x.edge == l.edge)
@@ -125,7 +172,19 @@ def _find_pairs(o, isl, face_island):
                 pairs.append((lb, l, ib, ia))
             else:
                 pairs.append((l, lb, ia, ib))
-    return pairs
+    return pairs, inner, skipped
+
+
+def _why_nothing(skipped):
+    """One sentence for a run that stitched nothing: what was wrong with the edges."""
+    names = {"open": "{} with no neighbouring face (open border)",
+             "hidden": "{} whose neighbouring face is hidden or not shown",
+             "joined": "{} already joined",
+             "gap": "{} with a gap wider than Max Gap"}
+    parts = [names[k].format(v) for k, v in skipped.items() if v]
+    if not parts:
+        return "Select UV edges to stitch"
+    return "Nothing to stitch. Selected edges: " + ", ".join(parts)
 
 
 def _group_pairs(pairs):
@@ -218,24 +277,40 @@ class UVED_OT_stitch_selected(EditOp, Operator):
         name="Scale Clusters", default=True,
         description="Scale the moving island so the edges have the same length")
 
+    max_gap: FloatProperty(
+        name="Max Gap", default=0.05, min=0.0, soft_max=0.5,
+        description="For an edge whose two sides already belong to the same island: the "
+                    "widest gap (in UV units) that is closed. Wider gaps are skipped so "
+                    "the neighbouring UVs are not pulled out of shape")
+
     panel_values = (("bias", "stitch_bias"), ("align", "stitch_align"), ("scale", "stitch_scale"))
 
     def execute(self, context):
         objs = gather(context)
         stitched = 0
+        skipped = {"open": 0, "hidden": 0, "joined": 0, "gap": 0}
         for o in objs:
             isl = o.islands()
             face_island = {f: i for i in isl for f in i.faces}
-            groups = _group_pairs(_find_pairs(o, isl, face_island))
+            pairs, inner, skip = _find_pairs(o, isl, face_island, self.max_gap)
+            for k, v in skip.items():
+                skipped[k] += v
+            groups = _group_pairs(pairs)
             n, weld_pairs = _solve_groups(groups, isl, o.uv, self.bias,
                                           self.align, self.scale)
+            weld_pairs.extend(inner)
             _weld_all(weld_pairs, face_island, o.uv, self.bias)
-            stitched += n
+            stitched += n + len(inner)
         finish(objs)
         if not stitched:
-            self.report({'WARNING'}, "Select UV edges that have a matching edge on another island")
+            self.report({'WARNING'}, _why_nothing(skipped))
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Stitched {stitched} edge(s)")
+        left = skipped["gap"]
+        msg = f"Stitched {stitched} edge(s)"
+        if left:
+            self.report({'WARNING'}, msg + f", {left} skipped: gap wider than Max Gap")
+        else:
+            self.report({'INFO'}, msg)
         return {'FINISHED'}
 
 
